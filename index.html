@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wi-Fi Hunter — Ultimate</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html {
+            width: 100%; height: 100%;
+            background: #000; overflow: hidden; font-family: monospace;
+            color: #00ffcc;
+        }
+
+        /* МЕНЮ */
+        #menu {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, #002222, #000);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; padding: 20px; z-index: 100;
+            overflow-y: auto;
+        }
+        #menu h1 { font-size: 28px; text-shadow: 0 0 20px #00ffcc; margin-bottom: 10px; }
+        #menu p { color: #88aaaa; margin-bottom: 20px; text-align: center; font-size: 14px; }
+        .menu-btn {
+            background: rgba(0, 255, 204, 0.1); color: #00ffcc;
+            border: 2px solid #00ffcc; padding: 12px 30px; font-size: 16px;
+            font-family: monospace; font-weight: bold; border-radius: 10px;
+            margin: 8px; width: 80%; max-width: 300px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .menu-btn:active { background: #00ffcc; color: #000; }
+        #room-input {
+            background: #001111; color: #00ffcc; border: 2px solid #00ffcc;
+            padding: 10px; font-size: 14px; font-family: monospace;
+            border-radius: 10px; width: 80%; max-width: 300px; margin: 8px;
+            text-align: center; letter-spacing: 3px;
+        }
+        #status-text { color: #ffcc00; margin-top: 15px; font-size: 13px; text-align: center; }
+
+        /* Кастомизация */
+        .custom-section {
+            background: rgba(0, 50, 50, 0.3); border: 1px solid #00ffcc;
+            border-radius: 10px; padding: 15px; margin: 15px 0; width: 80%; max-width: 300px;
+        }
+        .custom-section h3 { font-size: 14px; margin-bottom: 10px; color: #00ffcc; }
+        .avatar-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+        }
+        .avatar-btn {
+            background: rgba(0, 255, 204, 0.1); border: 2px solid #003333;
+            border-radius: 8px; padding: 8px; font-size: 24px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .avatar-btn.selected { border-color: #00ffcc; background: rgba(0, 255, 204, 0.3); }
+        .color-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+        }
+        .color-btn {
+            width: 40px; height: 40px; border-radius: 50%; border: 2px solid #003333;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .color-btn.selected { border-color: #fff; transform: scale(1.1); }
+
+        /* ИГРА */
+        #game { display: none; width: 100%; height: 100%; position: relative; }
+        #camera-feed { width: 100%; height: 100%; object-fit: cover; }
+
+        .ui-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; flex-direction: column;
+            justify-content: space-between; padding: 15px;
+        }
+
+        .top-panel {
+            background: rgba(0, 20, 20, 0.85); padding: 12px; border-radius: 10px;
+            border: 1px solid var(--accent-color, #00ffcc); font-size: 12px;
+        }
+        .signal-bar-container {
+            width: 100%; height: 12px; background: #003333; border-radius: 5px;
+            overflow: hidden; margin-top: 6px;
+        }
+        .signal-bar {
+            height: 100%; width: 0%; 
+            background: linear-gradient(90deg, #ff0055, #ffcc00, var(--accent-color, #00ffcc));
+            transition: width 0.3s ease;
+        }
+
+        /* Счёт */
+        .score-panel {
+            display: flex; justify-content: space-around; margin-top: 8px;
+            background: rgba(0, 0, 0, 0.5); padding: 6px; border-radius: 6px;
+        }
+        .score-item { text-align: center; }
+        .score-item .label { font-size: 10px; color: #88aaaa; }
+        .score-item .value { font-size: 18px; font-weight: bold; }
+
+        /* Компас */
+        .compass {
+            position: absolute; top: 50%; right: 20px; transform: translateY(-50%);
+            width: 80px; height: 80px; border-radius: 50%;
+            background: rgba(0, 20, 20, 0.8); border: 2px solid var(--accent-color, #00ffcc);
+            display: flex; align-items: center; justify-content: center;
+        }
+        .compass-arrow {
+            width: 4px; height: 30px; background: var(--accent-color, #00ffcc);
+            border-radius: 2px; transform-origin: center bottom;
+            transition: transform 0.3s ease;
+        }
+        .compass-arrow::after {
+            content: ''; position: absolute; top: -8px; left: -4px;
+            width: 0; height: 0; border-left: 6px solid transparent;
+            border-right: 6px solid transparent; border-bottom: 10px solid var(--accent-color, #00ffcc);
+        }
+
+        /* Прицел */
+        .crosshair {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 120px; height: 120px; border: 2px solid var(--accent-color, #00ffcc);
+            border-radius: 50%; box-shadow: 0 0 20px var(--accent-color, #00ffcc);
+        }
+        .crosshair::before, .crosshair::after {
+            content: ''; position: absolute; background: var(--accent-color, #00ffcc);
+        }
+        .crosshair::before { width: 2px; height: 25px; top: -30px; left: 59px; }
+        .crosshair::after { width: 25px; height: 2px; top: 59px; left: -30px; }
+
+        /* Кнопки */
+        .bottom-panel {
+            display: flex; justify-content: center; pointer-events: auto;
+            gap: 10px; flex-wrap: wrap;
+        }
+        #catch-btn {
+            background: rgba(0, 255, 204, 0.2); color: var(--accent-color, #00ffcc);
+            border: 2px solid var(--accent-color, #00ffcc); padding: 12px 25px; font-size: 14px;
+            font-family: monospace; font-weight: bold; border-radius: 30px;
+            letter-spacing: 1px; box-shadow: 0 0 15px rgba(0, 255, 204, 0.5);
+        }
+        #catch-btn:active { background: var(--accent-color, #00ffcc); color: #000; }
+        #catch-btn:disabled { opacity: 0.3; }
+
+        .toggle-btn {
+            background: rgba(255, 0, 85, 0.2); color: #ff0055;
+            border: 2px solid #ff0055; padding: 10px 20px; font-size: 12px;
+            font-family: monospace; border-radius: 20px;
+        }
+        .toggle-btn.active { background: #ff0055; color: #000; }
+
+        .flash {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: white; opacity: 0; pointer-events: none;
+            transition: opacity 0.1s;
+        }
+        #status {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            font-size: 20px; font-weight: bold; text-shadow: 0 0 15px black;
+            opacity: 0; transition: opacity 0.5s; text-align: center;
+            background: rgba(0,0,0,0.7); padding: 15px 25px; border-radius: 10px;
+            max-width: 80%;
+        }
+        .info-row { display: flex; justify-content: space-between; margin: 3px 0; }
+    </style>
+</head>
+<body>
+
+<!-- МЕНЮ -->
+<div id="menu">
+    <h1>📡 WI-FI HUNTER</h1>
+    <p>Ищи игроков по GPS и лови их в камеру!</p>
+    
+    <div class="custom-section">
+        <h3>🎭 Выбери аватар</h3>
+        <div class="avatar-grid" id="avatar-grid"></div>
+    </div>
+    
+    <div class="custom-section">
+        <h3>🎨 Цвет прицела</h3>
+        <div class="color-grid" id="color-grid"></div>
+    </div>
+    
+    <button class="menu-btn" id="btn-create">🎮 СОЗДАТЬ КОМНАТУ</button>
+    <input type="text" id="room-input" placeholder="ВВЕДИ ID КОМНАТЫ">
+    <button class="menu-btn" id="btn-join">🔗 ПОДКЛЮЧИТЬСЯ</button>
+    <div id="status-text">Ожидание действия...</div>
+</div>
+
+<!-- ИГРА -->
+<div id="game">
+    <video id="camera-feed" autoplay playsinline></video>
+    
+    <div class="ui-overlay">
+        <div class="top-panel">
+            <div class="info-row">
+                <span>🎯 <b id="peer-status">поиск...</b></span>
+                <span id="distance-display">— м</span>
+            </div>
+            <div class="info-row">
+                <span>📡 <b id="signal-val">0</b>%</span>
+                <span>🏓 <span id="ping-val">—</span>мс</span>
+            </div>
+            <div class="signal-bar-container">
+                <div class="signal-bar" id="signal-bar"></div>
+            </div>
+            <div class="score-panel">
+                <div class="score-item">
+                    <div class="label">ТЫ</div>
+                    <div class="value" id="my-score">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="label">РАУНД</div>
+                    <div class="value" id="round-num">1</div>
+                </div>
+                <div class="score-item">
+                    <div class="label">ВРАГ</div>
+                    <div class="value" id="peer-score">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="compass">
+            <div class="compass-arrow" id="compass-arrow"></div>
+        </div>
+
+        <div class="crosshair"></div>
+
+        <div class="bottom-panel">
+            <button id="catch-btn" disabled>🔍 СКАНИРОВАТЬ</button>
+            <button class="toggle-btn" id="stealth-btn">👻 НЕВИДИМКА</button>
+        </div>
+    </div>
+
+    <div class="flash" id="flash"></div>
+    <div id="status"></div>
+</div>
+
+<script>
+// ============ КОНФИГУРАЦИЯ ============
+const AVATARS = ['🤖', '👾', '🎃', '👻', '🦊', '🐺', '🦁', '🐯'];
+const COLORS = ['#00ffcc', '#ff0055', '#ffcc00', '#00aaff', '#ff66ff'];
+const WIN_SCORE = 3;
+
+let selectedAvatar = AVATARS[0];
+let selectedColor = COLORS[0];
+
+// ============ Кастомизация UI ============
+function initCustomization() {
+    const avatarGrid = document.getElementById('avatar-grid');
+    AVATARS.forEach((avatar, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'avatar-btn' + (i === 0 ? ' selected' : '');
+        btn.textContent = avatar;
+        btn.onclick = () => {
+            document.querySelectorAll('.avatar-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedAvatar = avatar;
+        };
+        avatarGrid.appendChild(btn);
+    });
+
+    const colorGrid = document.getElementById('color-grid');
+    COLORS.forEach((color, i) => {
+        const btn = document.createElement('div');
+        btn.className = 'color-btn' + (i === 0 ? ' selected' : '');
+        btn.style.background = color;
+        btn.onclick = () => {
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedColor = color;
+            document.documentElement.style.setProperty('--accent-color', color);
+        };
+        colorGrid.appendChild(btn);
+    });
+}
+initCustomization();
+
+// ============ ЗВУКОВАЯ СИСТЕМА ============
+let audioCtx = null;
+let lastPingTime = 0;
+
+function initAudio() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function playBeep(frequency, duration) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = frequency;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + duration);
+}
+
+function playCatchSound() {
+    if (!audioCtx) return;
+    [440, 660, 880].forEach((freq, i) => {
+        setTimeout(() => playBeep(freq, 0.15), i * 100);
+    });
+}
+
+function playCaughtSound() {
+    if (!audioCtx) return;
+    [880, 440, 220].forEach((freq, i) => {
+        setTimeout(() => playBeep(freq, 0.2), i * 150);
+    });
+}
+
+// ============ ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ============
+let peer = null;
+let conn = null;
+let myCoords = null;
+let peerCoords = null;
+let currentSignal = 0;
+let pingMs = 0;
+let myScore = 0;
+let peerScore = 0;
+let roundNum = 1;
+let isHost = false;
+let stealthMode = false;
+let deviceHeading = 0;
+
+const video = document.getElementById('camera-feed');
+const catchBtn = document.getElementById('catch-btn');
+const signalBar = document.getElementById('signal-bar');
+const signalVal = document.getElementById('signal-val');
+const distanceDisplay = document.getElementById('distance-display');
+const pingVal = document.getElementById('ping-val');
+const peerStatus = document.getElementById('peer-status');
+const flash = document.getElementById('flash');
+const status = document.getElementById('status');
+const compassArrow = document.getElementById('compass-arrow');
+const stealthBtn = document.getElementById('stealth-btn');
+
+// ============ МЕНЮ ============
+document.getElementById('btn-create').onclick = () => {
+    isHost = true;
+    initAudio();
+    const myId = 'hunter-' + Math.random().toString(36).substr(2, 6).toUpperCase();
+    setStatus(`Твоя комната: ${myId}`, '#00ffcc');
+    document.getElementById('status-text').innerHTML = 
+        `Твой ID: <b style="color:#00ffcc">${myId}</b><br>Передай его другу!`;
+    initPeer(myId);
+};
+
+document.getElementById('btn-join').onclick = () => {
+    const roomId = document.getElementById('room-input').value.trim();
+    if (!roomId) {
+        setStatus('Введи ID комнаты!', '#ff0055');
+        return;
+    }
+    isHost = false;
+    initAudio();
+    initPeer(null, roomId);
+};
+
+// ============ PEERJS ============
+function initPeer(myId, connectToId = null) {
+    peer = new Peer(myId || undefined, {
+        debug: 1,
+        config: {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        }
+    });
+
+    peer.on('open', (id) => {
+        console.log('Мой Peer ID:', id);
+        if (connectToId) {
+            conn = peer.connect(connectToId, { reliable: true });
+            setupConnection();
+        }
+    });
+
+    peer.on('connection', (incomingConn) => {
+        conn = incomingConn;
+        setupConnection();
+    });
+
+    peer.on('error', (err) => {
+        console.error('Peer ошибка:', err);
+        setStatus('Ошибка: ' + err.type, '#ff0055');
+    });
+}
+
+function setupConnection() {
+    conn.on('open', () => {
+        peerStatus.textContent = 'подключен ✓';
+        peerStatus.style.color = '#00ffcc';
+        showStatus('СОЕДИНЕНИЕ УСТАНОВЛЕНО!', '#00ffcc');
+        startGame();
+        
+        // Отправляем свои настройки
+        conn.send({ 
+            type: 'init', 
+            avatar: selectedAvatar, 
+            color: selectedColor 
+        });
+        
+        if (myCoords && !stealthMode) sendCoords();
+    });
+
+    conn.on('data', (data) => {
+        handleIncoming(data);
+    });
+
+    conn.on('close', () => {
+        peerStatus.textContent = 'отключен';
+        peerStatus.style.color = '#ff0055';
+        showStatus('Противник отключился', '#ff0055');
+        catchBtn.disabled = true;
+    });
+}
+
+function handleIncoming(data) {
+    switch (data.type) {
+        case 'init':
+            // Противник отправил свои настройки
+            console.log('Противник:', data.avatar, data.color);
+            break;
+        case 'coords':
+            peerCoords = data.coords;
+            break;
+        case 'ping':
+            conn.send({ type: 'pong', t: data.t });
+            break;
+        case 'pong':
+            pingMs = Date.now() - data.t;
+            pingVal.textContent = pingMs;
+            break;
+        case 'caught':
+            // Нас поймали
+            myScore = 0; // Сброс счёта проигравшего
+            peerScore++;
+            updateScoreUI();
+            showStatus('💀 ТЕБЯ ПОЙМАЛИ!', '#ff0055');
+            playCaughtSound();
+            flash.style.opacity = 0.9;
+            setTimeout(() => flash.style.opacity = 0, 300);
+            
+            if (peerScore >= WIN_SCORE) {
+                setTimeout(() => showStatus('🏆 ПРОТИВНИК ПОБЕДИЛ!', '#ff0055'), 1500);
+            } else {
+                roundNum++;
+                document.getElementById('round-num').textContent = roundNum;
+            }
+            break;
+        case 'i_caught_you':
+            myScore++;
+            peerScore = 0; // Сброс счёта проигравшего
+            updateScoreUI();
+            showStatus('🎯 ЦЕЛЬ ПОЙМАНА! +1', '#00ffcc');
+            playCatchSound();
+            
+            if (myScore >= WIN_SCORE) {
+                setTimeout(() => showStatus('🏆 ТЫ ПОБЕДИЛ!', '#00ffcc'), 1500);
+            } else {
+                roundNum++;
+                document.getElementById('round-num').textContent = roundNum;
+            }
+            break;
+    }
+}
+
+function sendCoords() {
+    if (conn && conn.open && myCoords && !stealthMode) {
+        conn.send({ type: 'coords', coords: myCoords });
+    }
+}
+
+function sendPing() {
+    if (conn && conn.open) {
+        conn.send({ type: 'ping', t: Date.now() });
+    }
+}
+
+function updateScoreUI() {
+    document.getElementById('my-score').textContent = myScore;
+    document.getElementById('peer-score').textContent = peerScore;
+}
+
+// ============ GPS ============
+function startGPS() {
+    if (!navigator.geolocation) {
+        setStatus('GPS не поддерживается', '#ff0055');
+        return;
+    }
+    navigator.geolocation.watchPosition(
+        (pos) => {
+            myCoords = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+                t: Date.now()
+            };
+            sendCoords();
+        },
+        (err) => {
+            console.error('GPS ошибка:', err);
+            setStatus('Включи GPS!', '#ff0055');
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    );
+}
+
+// ============ КОМПАС ============
+function startCompass() {
+    if (window.DeviceOrientationEvent) {
+        window.addEventListener('deviceorientation', (e) => {
+            deviceHeading = e.alpha || 0;
+        });
+    }
+}
+
+function updateCompass() {
+    if (!myCoords || !peerCoords) return;
+    
+    // Вычисляем угол к противнику
+    const dLng = peerCoords.lng - myCoords.lng;
+    const y = Math.sin(dLng) * Math.cos(peerCoords.lat);
+    const x = Math.cos(myCoords.lat) * Math.sin(peerCoords.lat) -
+              Math.sin(myCoords.lat) * Math.cos(peerCoords.lat) * Math.cos(dLng);
+    let bearing = Math.atan2(y, x) * 180 / Math.PI;
+    bearing = (bearing + 360) % 360;
+    
+    // Поворачиваем стрелку (учитываем ориентацию устройства)
+    const rotation = bearing - deviceHeading;
+    compassArrow.style.transform = `rotate(${rotation}deg)`;
+}
+
+// ============ РЕЖИМ НЕВИДИМКИ ============
+stealthBtn.onclick = () => {
+    stealthMode = !stealthMode;
+    stealthBtn.classList.toggle('active', stealthMode);
+    stealthBtn.textContent = stealthMode ? '👻 ВИДИМЫЙ' : '👻 НЕВИДИМКА';
+    
+    if (stealthMode) {
+        showStatus('Режим невидимки ВКЛЮЧЁН', '#ff0055');
+    } else {
+        showStatus('Режим невидимки ВЫКЛЮЧЕН', '#00ffcc');
+        if (myCoords) sendCoords();
+    }
+};
+
+// ============ РАССТОЯНИЕ ============
+function getDistanceMeters(c1, c2) {
+    const R = 6371000;
+    const toRad = (deg) => deg * Math.PI / 180;
+    const dLat = toRad(c2.lat - c1.lat);
+    const dLng = toRad(c2.lng - c1.lng);
+    const a = Math.sin(dLat/2)**2 + 
+              Math.cos(toRad(c1.lat)) * Math.cos(toRad(c2.lat)) * 
+              Math.sin(dLng/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// ============ ИГРОВОЙ ЦИКЛ ============
+function startGame() {
+    startCamera();
+    startGPS();
+    startCompass();
+    setInterval(sendPing, 500);
+    setInterval(updateUI, 200);
+}
+
+function updateUI() {
+    if (!myCoords || !peerCoords) {
+        distanceDisplay.textContent = '...';
+        return;
+    }
+    
+    const distance = getDistanceMeters(myCoords, peerCoords);
+    distanceDisplay.textContent = Math.round(distance) + ' м';
+    
+    let signal = Math.max(0, Math.min(100, 100 - (distance / 100) * 100));
+    if (pingMs > 0 && pingMs < 100) signal = Math.min(100, signal + 10);
+    
+    currentSignal = signal;
+    signalBar.style.width = signal + '%';
+    signalVal.textContent = Math.round(signal);
+    
+    catchBtn.disabled = signal < 40;
+    
+    // Звуковой ping (учащается при приближении)
+    const now = Date.now();
+    const pingInterval = Math.max(200, 2000 - (signal * 18)); // 2000мс далеко, 200мс близко
+    if (now - lastPingTime > pingInterval) {
+        playBeep(440 + signal * 4, 0.05); // Частота растёт с сигналом
+        lastPingTime = now;
+    }
+    
+    updateCompass();
+}
+
+// ============ КАМЕРА ============
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: { exact: "environment" } }
+        });
+        video.srcObject = stream;
+    } catch (err) {
+        console.error('Камера:', err);
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream;
+        } catch (e) {
+            showStatus('Нет доступа к камере', '#ff0055');
+        }
+    }
+}
+
+// ============ ЛОВЛЯ ============
+catchBtn.addEventListener('click', async () => {
+    if (currentSignal < 40) {
+        showStatus('Слишком далеко!', '#ff0055');
+        return;
+    }
+
+    flash.style.opacity = 0.9;
+    setTimeout(() => flash.style.opacity = 0, 200);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+
+    if ('FaceDetector' in window) {
+        try {
+            const detector = new FaceDetector({ fastMode: true });
+            const faces = await detector.detect(canvas);
+            
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const caught = faces.some(face => {
+                const b = face.boundingBox;
+                const fx = b.x + b.width/2;
+                const fy = b.y + b.height/2;
+                return Math.hypot(fx - centerX, fy - centerY) < 180;
+            });
+
+            if (caught) {
+                showStatus('🎯 ЦЕЛЬ ПОЙМАНА!', '#00ffcc');
+                playCatchSound();
+                if (conn && conn.open) conn.send({ type: 'i_caught_you' });
+            } else {
+                showStatus('Человека нет в прицеле', '#ffcc00');
+            }
+        } catch (e) {
+            showStatus('🎯 ПОЙМАН (по сигналу)', '#00ffcc');
+            playCatchSound();
+            if (conn && conn.open) conn.send({ type: 'i_caught_you' });
+        }
+    } else {
+        showStatus('🎯 ПОЙМАН!', '#00ffcc');
+        playCatchSound();
+        if (conn && conn.open) conn.send({ type: 'i_caught_you' });
+    }
+});
+
+// ============ УТИЛИТЫ ============
+function setStatus(text, color) {
+    document.getElementById('status-text').innerHTML = 
+        `<span style="color:${color}">${text}</span>`;
+}
+
+function showStatus(text, color) {
+    status.textContent = text;
+    status.style.color = color;
+    status.style.opacity = 1;
+    setTimeout(() => status.style.opacity = 0, 2500);
+}
+
+const originalStartGame = startGame;
+startGame = function() {
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('game').style.display = 'block';
+    originalStartGame();
+};
+</script>
+</body>
+</html>
