@@ -3,13 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Wi-Fi Hunter — Face Recognition</title>
+    <title>Wi-Fi Hunter</title>
     
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     
-    <!-- face-api.js -->
-    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <!-- face-api.js с jsDelivr CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js" 
+            onerror="console.warn('face-api.js не загрузился'); window.faceApiFailed=true;"></script>
     
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -233,6 +234,15 @@
         }
         .ai-status.active { display: block; }
         .ai-status.error { background: rgba(255, 0, 85, 0.9); color: #fff; }
+        .ai-status.warning { background: rgba(255, 204, 0, 0.9); color: #000; }
+
+        /* Debug панель */
+        .debug-panel {
+            position: absolute; bottom: 10px; left: 10px;
+            background: rgba(0,0,0,0.7); color: #0f0;
+            padding: 5px 10px; border-radius: 5px; font-size: 10px;
+            font-family: monospace; z-index: 50; display: none;
+        }
     </style>
 </head>
 <body>
@@ -327,9 +337,18 @@
 
     <div class="flash" id="flash"></div>
     <div id="status"></div>
+    
+    <div class="debug-panel" id="debug-panel"></div>
 </div>
 
 <script>
+// ============ ПРОВЕРКА ЗАГРУЗКИ СКРИПТОВ ============
+console.log('=== СТАРТ ИГРЫ ===');
+console.log('Firebase:', typeof firebase !== 'undefined' ? '✓ загружен' : '✗ НЕ загружен');
+console.log('face-api.js:', typeof faceapi !== 'undefined' ? '✓ загружен' : '✗ НЕ загружен');
+console.log('faceApiFailed:', window.faceApiFailed || false);
+
+// ============ FIREBASE КОНФИГ ============
 const firebaseConfig = {
   apiKey: "AIzaSyDrGxBTeTlci9WXuboP5j6z44rzV-38TL4",
   authDomain: "hunter-game-5d8a5.firebaseapp.com",
@@ -340,14 +359,23 @@ const firebaseConfig = {
   appId: "1:83575034807:web:52e7dba5dea3e47df10e32"
 };
 
-firebase.initializeApp(firebaseConfig);
+try {
+    firebase.initializeApp(firebaseConfig);
+    console.log('Firebase инициализирован ✓');
+} catch (err) {
+    console.error('Firebase ошибка:', err);
+}
 const db = firebase.database();
 
+// ============ КОНФИГ ИГРЫ ============
 const AVATARS = ['🤖', '👾', '🎃', '👻', '🦊', '🐺', '🦁', '🐯'];
 const COLORS = ['#00ffcc', '#ff0055', '#ffcc00', '#00aaff', '#ff66ff'];
 const WIN_SCORE = 3;
 const CATCH_COOLDOWN = 5000;
 const FACE_MATCH_THRESHOLD = 0.6;
+
+// URL моделей face-api.js (с GitHub через jsDelivr CDN)
+const MODEL_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights/';
 
 let selectedAvatar = AVATARS[0];
 let selectedColor = COLORS[0];
@@ -382,6 +410,7 @@ function initCustomization() {
 }
 initCustomization();
 
+// ============ ЗВУК ============
 let audioCtx = null;
 
 function initAudio() {
@@ -406,25 +435,28 @@ function playCaughtSound() {
     [880, 440, 220].forEach((f, i) => setTimeout(() => playBeep(f, 0.2), i * 150));
 }
 
-// ============ FACE-API.JS ============
+// ============ FACE-API.JS ЗАГРУЗКА ============
 let modelsLoaded = false;
 let aiAvailable = false;
 
 async function loadFaceModels() {
     const aiStatus = document.getElementById('ai-status');
     aiStatus.classList.add('active');
+    aiStatus.classList.remove('error', 'warning');
     aiStatus.textContent = '🧠 Загрузка AI...';
     
+    // Проверяем что face-api.js доступен
+    if (typeof faceapi === 'undefined' || window.faceApiFailed) {
+        console.warn('face-api.js не загружен, работаем без AI');
+        aiStatus.textContent = '⚠️ AI недоступен (ручной режим)';
+        aiStatus.classList.add('warning');
+        aiAvailable = false;
+        setTimeout(() => aiStatus.classList.remove('active'), 3000);
+        return;
+    }
+    
     try {
-        // Проверяем что face-api.js загрузился
-        if (typeof faceapi === 'undefined') {
-            throw new Error('face-api.js не загружен');
-        }
-        
-        // URL моделей с jsDelivr CDN
-        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/';
-        
-        console.log('Загрузка моделей face-api.js...');
+        console.log('Загрузка моделей face-api.js из:', MODEL_URL);
         
         await Promise.all([
             faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
@@ -435,19 +467,20 @@ async function loadFaceModels() {
         modelsLoaded = true;
         aiAvailable = true;
         aiStatus.textContent = '✅ AI готов';
-        console.log('AI модели загружены!');
+        console.log('AI модели загружены ✓');
         
         setTimeout(() => aiStatus.classList.remove('active'), 2000);
     } catch (err) {
-        console.error('Ошибка загрузки AI:', err);
-        aiStatus.textContent = '⚠️ AI недоступен';
-        aiStatus.classList.add('error');
+        console.error('Ошибка загрузки AI моделей:', err);
+        aiStatus.textContent = '⚠️ AI недоступен (ручной режим)';
+        aiStatus.classList.add('warning');
         aiAvailable = false;
         
         setTimeout(() => aiStatus.classList.remove('active'), 3000);
     }
 }
 
+// ============ СОСТОЯНИЕ ============
 let myId = null, myRoomId = '', isHost = false;
 let myCoords = null, peerCoords = null, peerId = null;
 let currentSignal = 0;
@@ -486,7 +519,7 @@ copyBtn.onclick = () => {
     }
 };
 
-// ============ СЕЛФИ С РАСПОЗНАВАНИЕМ ЛИЦА ============
+// ============ СЕЛФИ ============
 async function takeSelfie() {
     return new Promise((resolve, reject) => {
         const selfieScreen = document.getElementById('selfie-screen');
@@ -511,11 +544,9 @@ async function takeSelfie() {
                 selfieBtn.textContent = '🔍 Анализ лица...';
                 
                 try {
-                    // Ждём пока видео готово
                     await new Promise(r => setTimeout(r, 500));
                     
                     if (aiAvailable && modelsLoaded) {
-                        // Используем AI для распознавания лица
                         const detection = await faceapi
                             .detectSingleFace(selfieVideo)
                             .withFaceLandmarks()
@@ -531,9 +562,8 @@ async function takeSelfie() {
                         myFaceDescriptor = detection.descriptor;
                         console.log('Селфи с AI: дескриптор получен');
                     } else {
-                        // AI недоступен — просто делаем фото без распознавания
                         myFaceDescriptor = null;
-                        console.log('Селфи без AI');
+                        console.log('Селфи без AI (ручной режим)');
                     }
                     
                     stream.getTracks().forEach(t => t.stop());
@@ -561,10 +591,8 @@ document.getElementById('btn-create').onclick = async () => {
     myId = generatePlayerId();
     myRoomId = generateRoomId();
     
-    // Загружаем AI модели
     await loadFaceModels();
     
-    // Делаем селфи
     try {
         await takeSelfie();
     } catch (err) {
@@ -597,7 +625,6 @@ document.getElementById('btn-create').onclick = async () => {
         }
     };
     
-    // Если есть дескриптор лица — сохраняем в Firebase
     if (myFaceDescriptor) {
         roomData.players[myId].faceDescriptor = Array.from(myFaceDescriptor);
     }
@@ -690,7 +717,6 @@ function startListening() {
             const peer = players[peerId];
             peerCoords = peer.coords;
             
-            // Получаем дескриптор лица соперника
             if (peer.faceDescriptor) {
                 peerFaceDescriptor = new Float32Array(peer.faceDescriptor);
                 console.log('Получен дескриптор соперника');
@@ -853,7 +879,7 @@ function startCamera() {
     });
 }
 
-// ============ ЛОВЛЯ С РАСПОЗНАВАНИЕМ ЛИЦ ============
+// ============ ЛОВЛЯ С РАСПОЗНАВАНИЕМ ============
 catchBtn.addEventListener('click', async () => {
     const now = Date.now();
     
@@ -880,8 +906,9 @@ catchBtn.addEventListener('click', async () => {
         let faceDetected = false;
         let faceMatched = false;
         
+        // РЕЖИМ 1: AI с face-api.js
         if (aiAvailable && modelsLoaded && peerFaceDescriptor) {
-            // Используем AI для распознавания и сравнения лиц
+            console.log('Используем AI распознавание');
             const detection = await faceapi
                 .detectSingleFace(video)
                 .withFaceLandmarks()
@@ -893,7 +920,6 @@ catchBtn.addEventListener('click', async () => {
                 return;
             }
             
-            // Проверяем позицию лица (в прицеле?)
             const videoWidth = video.videoWidth || 640;
             const videoHeight = video.videoHeight || 480;
             const box = detection.detection.box;
@@ -911,9 +937,8 @@ catchBtn.addEventListener('click', async () => {
                 return;
             }
             
-            // Сравниваем с лицом соперника
             const distance = faceapi.euclideanDistance(detection.descriptor, peerFaceDescriptor);
-            console.log('Расстояние между лицами:', distance);
+            console.log('Расстояние между лицами:', distance.toFixed(3), '(порог:', FACE_MATCH_THRESHOLD + ')');
             
             if (distance < FACE_MATCH_THRESHOLD) {
                 faceDetected = true;
@@ -922,40 +947,44 @@ catchBtn.addEventListener('click', async () => {
                 faceDetected = true;
                 faceMatched = false;
             }
-        } else {
-            // AI недоступен — используем нативный FaceDetector или ручной режим
-            if ('FaceDetector' in window) {
-                try {
-                    const detector = new FaceDetector({ fastMode: true });
-                    const canvas = document.createElement('canvas');
-                    canvas.width = video.videoWidth;
-                    canvas.height = video.videoHeight;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(video, 0, 0);
+        } 
+        // РЕЖИМ 2: Нативный FaceDetector (Chrome Android)
+        else if ('FaceDetector' in window) {
+            console.log('Используем нативный FaceDetector');
+            try {
+                const detector = new FaceDetector({ fastMode: true });
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+                
+                const faces = await detector.detect(canvas);
+                
+                if (faces && faces.length > 0) {
+                    const centerX = canvas.width / 2;
+                    const centerY = canvas.height / 2;
+                    const catchRadius = Math.min(canvas.width, canvas.height) * 0.3;
                     
-                    const faces = await detector.detect(canvas);
-                    
-                    if (faces && faces.length > 0) {
-                        const centerX = canvas.width / 2;
-                        const centerY = canvas.height / 2;
-                        const catchRadius = Math.min(canvas.width, canvas.height) * 0.3;
-                        
-                        faceDetected = faces.some(face => {
-                            const b = face.boundingBox;
-                            const fx = b.x + b.width/2;
-                            const fy = b.y + b.height/2;
-                            return Math.hypot(fx - centerX, fy - centerY) < catchRadius;
-                        });
-                    }
-                } catch (e) {
-                    console.log('FaceDetector error:', e);
-                    faceDetected = true; // Fallback
+                    faceDetected = faces.some(face => {
+                        const b = face.boundingBox;
+                        const fx = b.x + b.width/2;
+                        const fy = b.y + b.height/2;
+                        return Math.hypot(fx - centerX, fy - centerY) < catchRadius;
+                    });
                 }
-            } else {
-                // Ручной режим
-                faceDetected = confirm('AI недоступен. Видишь соперника в прицеле?');
+                faceMatched = faceDetected;
+            } catch (e) {
+                console.log('FaceDetector error:', e);
+                faceDetected = true;
+                faceMatched = true;
             }
-            faceMatched = faceDetected; // Без AI считаем что совпало
+        } 
+        // РЕЖИМ 3: Ручной режим
+        else {
+            console.log('Ручной режим (confirm)');
+            faceDetected = confirm('AI недоступен. Видишь соперника в прицеле?');
+            faceMatched = faceDetected;
         }
         
         if (faceDetected && faceMatched) {
