@@ -13,7 +13,6 @@
             color: #00ffcc;
         }
 
-        /* МЕНЮ */
         #menu {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: radial-gradient(circle, #002222, #000);
@@ -31,7 +30,6 @@
             transition: all 0.2s;
         }
         .menu-btn:active { background: #00ffcc; color: #000; }
-        .menu-btn:disabled { opacity: 0.4; }
         #room-input {
             background: #001111; color: #00ffcc; border: 2px solid #00ffcc;
             padding: 10px; font-size: 14px; font-family: monospace;
@@ -40,56 +38,44 @@
         }
         #status-text { color: #ffcc00; margin-top: 15px; font-size: 13px; text-align: center; }
 
-        /* Кастомизация */
         .custom-section {
             background: rgba(0, 50, 50, 0.3); border: 1px solid #00ffcc;
             border-radius: 10px; padding: 15px; margin: 15px 0; width: 80%; max-width: 300px;
         }
         .custom-section h3 { font-size: 14px; margin-bottom: 10px; color: #00ffcc; }
-        .avatar-grid {
-            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-        }
+        .avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
         .avatar-btn {
             background: rgba(0, 255, 204, 0.1); border: 2px solid #003333;
             border-radius: 8px; padding: 8px; font-size: 24px; cursor: pointer;
-            transition: all 0.2s;
         }
         .avatar-btn.selected { border-color: #00ffcc; background: rgba(0, 255, 204, 0.3); }
-        .color-grid {
-            display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
-        }
+        .color-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
         .color-btn {
             width: 40px; height: 40px; border-radius: 50%; border: 2px solid #003333;
-            cursor: pointer; transition: all 0.2s;
+            cursor: pointer;
         }
         .color-btn.selected { border-color: #fff; transform: scale(1.1); }
 
-        /* ИГРА */
         #game { display: none; width: 100%; height: 100%; position: relative; }
-        #camera-feed { width: 100%; height: 100%; object-fit: cover; }
+        #camera-feed { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; z-index: 1; }
 
         .ui-overlay {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             pointer-events: none; display: flex; flex-direction: column;
-            justify-content: space-between; padding: 15px;
+            justify-content: space-between; padding: 15px; z-index: 2;
         }
 
         .top-panel {
             background: rgba(0, 20, 20, 0.85); padding: 12px; border-radius: 10px;
             border: 1px solid var(--accent-color, #00ffcc); font-size: 12px;
         }
-        
-        /* ID комнаты сверху */
         .room-id-bar {
             background: rgba(0, 0, 0, 0.7); border: 1px solid #00ffcc;
             border-radius: 8px; padding: 8px 12px; margin-bottom: 8px;
             display: flex; justify-content: space-between; align-items: center;
             pointer-events: auto;
         }
-        .room-id-text {
-            font-size: 14px; font-weight: bold; letter-spacing: 2px;
-            color: #00ffcc;
-        }
+        .room-id-text { font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #00ffcc; }
         .copy-btn {
             background: rgba(0, 255, 204, 0.2); border: 1px solid #00ffcc;
             color: #00ffcc; padding: 4px 10px; border-radius: 5px;
@@ -106,8 +92,6 @@
             background: linear-gradient(90deg, #ff0055, #ffcc00, var(--accent-color, #00ffcc));
             transition: width 0.3s ease;
         }
-
-        /* Счёт */
         .score-panel {
             display: flex; justify-content: space-around; margin-top: 8px;
             background: rgba(0, 0, 0, 0.5); padding: 6px; border-radius: 6px;
@@ -116,7 +100,6 @@
         .score-item .label { font-size: 10px; color: #88aaaa; }
         .score-item .value { font-size: 18px; font-weight: bold; }
 
-        /* Компас */
         .compass {
             position: absolute; top: 50%; right: 20px; transform: translateY(-50%);
             width: 80px; height: 80px; border-radius: 50%;
@@ -126,7 +109,7 @@
         .compass-arrow {
             width: 4px; height: 30px; background: var(--accent-color, #00ffcc);
             border-radius: 2px; transform-origin: center bottom;
-            transition: transform 0.3s ease;
+            transition: transform 0.3s ease; position: relative;
         }
         .compass-arrow::after {
             content: ''; position: absolute; top: -8px; left: -4px;
@@ -134,11 +117,11 @@
             border-right: 6px solid transparent; border-bottom: 10px solid var(--accent-color, #00ffcc);
         }
 
-        /* Прицел */
         .crosshair {
             position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
             width: 120px; height: 120px; border: 2px solid var(--accent-color, #00ffcc);
             border-radius: 50%; box-shadow: 0 0 20px var(--accent-color, #00ffcc);
+            z-index: 3;
         }
         .crosshair::before, .crosshair::after {
             content: ''; position: absolute; background: var(--accent-color, #00ffcc);
@@ -146,7 +129,6 @@
         .crosshair::before { width: 2px; height: 25px; top: -30px; left: 59px; }
         .crosshair::after { width: 25px; height: 2px; top: 59px; left: -30px; }
 
-        /* Кнопки */
         .bottom-panel {
             display: flex; justify-content: center; pointer-events: auto;
             gap: 10px; flex-wrap: wrap;
@@ -170,36 +152,37 @@
         .flash {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: white; opacity: 0; pointer-events: none;
-            transition: opacity 0.1s;
+            transition: opacity 0.1s; z-index: 10;
         }
         #status {
             position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
             font-size: 20px; font-weight: bold; text-shadow: 0 0 15px black;
             opacity: 0; transition: opacity 0.5s; text-align: center;
             background: rgba(0,0,0,0.7); padding: 15px 25px; border-radius: 10px;
-            max-width: 80%;
+            max-width: 80%; z-index: 5;
         }
         .info-row { display: flex; justify-content: space-between; margin: 3px 0; }
-
-        /* Индикатор подключения */
-        .connection-status {
-            display: flex; align-items: center; gap: 6px;
-        }
+        .connection-status { display: flex; align-items: center; gap: 6px; }
         .status-dot {
             width: 8px; height: 8px; border-radius: 50%;
             background: #ff0055; transition: background 0.3s;
         }
         .status-dot.connected { background: #00ffcc; box-shadow: 0 0 10px #00ffcc; }
         .status-dot.connecting { background: #ffcc00; animation: pulse 1s infinite; }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        /* Кнопка перезапуска PeerJS */
+        .retry-btn {
+            background: rgba(255, 204, 0, 0.2); color: #ffcc00;
+            border: 1px solid #ffcc00; padding: 6px 12px; border-radius: 5px;
+            font-size: 11px; font-family: monospace; cursor: pointer;
+            pointer-events: auto; margin-top: 5px;
         }
+        .retry-btn:active { background: #ffcc00; color: #000; }
     </style>
 </head>
 <body>
 
-<!-- МЕНЮ -->
 <div id="menu">
     <h1>📡 WI-FI HUNTER</h1>
     <p>Ищи игроков по GPS и лови их в камеру!</p>
@@ -220,13 +203,11 @@
     <div id="status-text">Ожидание действия...</div>
 </div>
 
-<!-- ИГРА -->
 <div id="game">
-    <video id="camera-feed" autoplay playsinline></video>
+    <video id="camera-feed" autoplay playsinline muted></video>
     
     <div class="ui-overlay">
         <div class="top-panel">
-            <!-- ID комнаты сверху -->
             <div class="room-id-bar">
                 <span class="room-id-text" id="room-id-display">—</span>
                 <button class="copy-btn" id="copy-btn">📋 КОПИРОВАТЬ</button>
@@ -246,6 +227,7 @@
             <div class="signal-bar-container">
                 <div class="signal-bar" id="signal-bar"></div>
             </div>
+            <button class="retry-btn" id="retry-btn" style="display:none;">🔄 ПЕРЕПОДКЛЮЧИТЬСЯ</button>
             <div class="score-panel">
                 <div class="score-item">
                     <div class="label">ТЫ</div>
@@ -279,21 +261,17 @@
 </div>
 
 <script>
-// ============ КОНФИГУРАЦИЯ ============
 const AVATARS = ['🤖', '👾', '🎃', '👻', '🦊', '🐺', '🦁', '🐯'];
 const COLORS = ['#00ffcc', '#ff0055', '#ffcc00', '#00aaff', '#ff66ff'];
 const WIN_SCORE = 3;
 
-// Несколько PeerJS серверов для надёжности
 const PEER_CONFIG = {
     debug: 1,
     config: {
         iceServers: [
             { urls: 'stun:stun.l.google.com:19302' },
             { urls: 'stun:stun1.l.google.com:19302' },
-            { urls: 'stun:stun2.l.google.com:19302' },
-            { urls: 'stun:stun3.l.google.com:19302' },
-            { urls: 'stun:stun4.l.google.com:19302' }
+            { urls: 'stun:stun2.l.google.com:19302' }
         ]
     }
 };
@@ -301,7 +279,6 @@ const PEER_CONFIG = {
 let selectedAvatar = AVATARS[0];
 let selectedColor = COLORS[0];
 
-// ============ Кастомизация UI ============
 function initCustomization() {
     const avatarGrid = document.getElementById('avatar-grid');
     AVATARS.forEach((avatar, i) => {
@@ -332,7 +309,6 @@ function initCustomization() {
 }
 initCustomization();
 
-// ============ ЗВУКОВАЯ СИСТЕМА ============
 let audioCtx = null;
 let lastPingTime = 0;
 
@@ -359,19 +335,14 @@ function playBeep(frequency, duration) {
 
 function playCatchSound() {
     if (!audioCtx) return;
-    [440, 660, 880].forEach((freq, i) => {
-        setTimeout(() => playBeep(freq, 0.15), i * 100);
-    });
+    [440, 660, 880].forEach((freq, i) => setTimeout(() => playBeep(freq, 0.15), i * 100));
 }
 
 function playCaughtSound() {
     if (!audioCtx) return;
-    [880, 440, 220].forEach((freq, i) => {
-        setTimeout(() => playBeep(freq, 0.2), i * 150);
-    });
+    [880, 440, 220].forEach((freq, i) => setTimeout(() => playBeep(freq, 0.2), i * 150));
 }
 
-// ============ ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ============
 let peer = null;
 let conn = null;
 let myCoords = null;
@@ -386,7 +357,8 @@ let stealthMode = false;
 let deviceHeading = 0;
 let myRoomId = '';
 let retryCount = 0;
-const MAX_RETRIES = 3;
+const MAX_RETRIES = 5;
+let connectToId = null;
 
 const video = document.getElementById('camera-feed');
 const catchBtn = document.getElementById('catch-btn');
@@ -402,8 +374,8 @@ const compassArrow = document.getElementById('compass-arrow');
 const stealthBtn = document.getElementById('stealth-btn');
 const roomIdDisplay = document.getElementById('room-id-display');
 const copyBtn = document.getElementById('copy-btn');
+const retryBtn = document.getElementById('retry-btn');
 
-// ============ КОПИРОВАНИЕ ID ============
 copyBtn.onclick = () => {
     if (navigator.clipboard) {
         navigator.clipboard.writeText(myRoomId).then(() => {
@@ -411,7 +383,6 @@ copyBtn.onclick = () => {
             setTimeout(() => copyBtn.textContent = '📋 КОПИРОВАТЬ', 2000);
         });
     } else {
-        // Fallback для старых браузеров
         const textarea = document.createElement('textarea');
         textarea.value = myRoomId;
         document.body.appendChild(textarea);
@@ -423,23 +394,32 @@ copyBtn.onclick = () => {
     }
 };
 
-// ============ МЕНЮ ============
+retryBtn.onclick = () => {
+    retryBtn.style.display = 'none';
+    retryCount = 0;
+    if (peer) {
+        try { peer.destroy(); } catch(e) {}
+    }
+    initPeer(myRoomId === 'GUEST' ? null : myRoomId, connectToId);
+};
+
 document.getElementById('btn-create').onclick = () => {
     isHost = true;
     initAudio();
     const myId = 'HUNTER-' + Math.random().toString(36).substr(2, 6).toUpperCase();
     myRoomId = myId;
     
-    // Показываем ID и сразу переходим в игру
-    showStatus(`Комната создана!\nID: ${myId}`, '#00ffcc');
-    setStatus(`Твой ID: ${myId}. Ожидаем игрока...`, '#00ffcc');
-    
-    // Переходим в игру
     document.getElementById('menu').style.display = 'none';
     document.getElementById('game').style.display = 'block';
     roomIdDisplay.textContent = myId;
     
-    // Инициализируем Peer
+    // СРАЗУ запускаем камеру и GPS
+    startCamera();
+    startGPS();
+    startCompass();
+    startGameLoops();
+    
+    // Потом пытаемся подключиться по сети
     initPeer(myId);
 };
 
@@ -451,30 +431,51 @@ document.getElementById('btn-join').onclick = () => {
     }
     isHost = false;
     myRoomId = 'GUEST';
+    connectToId = roomId;
     initAudio();
     
-    // Переходим в игру
     document.getElementById('menu').style.display = 'none';
     document.getElementById('game').style.display = 'block';
     roomIdDisplay.textContent = roomId;
     
+    // СРАЗУ запускаем камеру и GPS
+    startCamera();
+    startGPS();
+    startCompass();
+    startGameLoops();
+    
+    // Потом подключаемся
     initPeer(null, roomId);
 };
 
-// ============ PEERJS С RETRY ============
-function initPeer(myId, connectToId = null) {
+function initPeer(myId, targetId = null) {
     statusDot.className = 'status-dot connecting';
     peerStatus.textContent = 'подключение...';
+    retryBtn.style.display = 'none';
     
-    peer = new Peer(myId || undefined, PEER_CONFIG);
+    // Проверяем, что PeerJS загрузился
+    if (typeof Peer === 'undefined') {
+        showStatus('PeerJS не загрузился. Проверь интернет.', '#ff0055');
+        peerStatus.textContent = 'ошибка загрузки';
+        statusDot.className = 'status-dot';
+        retryBtn.style.display = 'block';
+        return;
+    }
+    
+    try {
+        peer = new Peer(myId || undefined, PEER_CONFIG);
+    } catch(e) {
+        showStatus('Ошибка создания Peer: ' + e.message, '#ff0055');
+        retryBtn.style.display = 'block';
+        return;
+    }
 
     peer.on('open', (id) => {
         console.log('Мой Peer ID:', id);
         retryCount = 0;
-        if (connectToId) {
-            connectToPeer(connectToId);
+        if (targetId) {
+            connectToPeer(targetId);
         } else {
-            // Хост — ждём подключения
             peerStatus.textContent = 'ожидание игрока...';
             showStatus('Ждём подключения противника...', '#ffcc00');
         }
@@ -487,39 +488,44 @@ function initPeer(myId, connectToId = null) {
 
     peer.on('error', (err) => {
         console.error('Peer ошибка:', err.type, err.message);
-        handlePeerError(err, myId, connectToId);
+        handlePeerError(err, myId, targetId);
     });
 
     peer.on('disconnected', () => {
-        console.log('Peer отключился, пробуем reconnect');
+        console.log('Peer отключился');
         if (!peer.destroyed) {
-            peer.reconnect();
+            try { peer.reconnect(); } catch(e) {}
         }
     });
 }
 
 function connectToPeer(targetId) {
     statusDot.className = 'status-dot connecting';
-    peerStatus.textContent = 'подключение к ' + targetId + '...';
-    conn = peer.connect(targetId, { 
-        reliable: true,
-        metadata: { avatar: selectedAvatar, color: selectedColor }
-    });
-    setupConnection();
+    peerStatus.textContent = 'подключение...';
+    try {
+        conn = peer.connect(targetId, { 
+            reliable: true,
+            metadata: { avatar: selectedAvatar, color: selectedColor }
+        });
+        setupConnection();
+    } catch(e) {
+        showStatus('Ошибка подключения: ' + e.message, '#ff0055');
+        retryBtn.style.display = 'block';
+    }
 }
 
-function handlePeerError(err, myId, connectToId) {
+function handlePeerError(err, myId, targetId) {
     let errorMsg = '';
     switch(err.type) {
         case 'unavailable-id':
-            errorMsg = 'ID уже занят. Пробуем другой...';
+            errorMsg = 'ID занят. Пробуем другой...';
             if (isHost && retryCount < MAX_RETRIES) {
                 retryCount++;
                 const newId = 'HUNTER-' + Math.random().toString(36).substr(2, 6).toUpperCase();
                 myRoomId = newId;
                 roomIdDisplay.textContent = newId;
-                peer.destroy();
-                setTimeout(() => initPeer(newId), 1000);
+                try { peer.destroy(); } catch(e) {}
+                setTimeout(() => initPeer(newId), 1500);
                 return;
             }
             break;
@@ -530,21 +536,25 @@ function handlePeerError(err, myId, connectToId) {
             errorMsg = 'Ошибка сети. Пробуем снова...';
             if (retryCount < MAX_RETRIES) {
                 retryCount++;
-                peer.destroy();
-                setTimeout(() => initPeer(myId, connectToId), 2000);
+                try { peer.destroy(); } catch(e) {}
+                setTimeout(() => initPeer(myId, targetId), 2000);
                 return;
             }
             break;
         case 'server-error':
-            errorMsg = 'Сервер PeerJS недоступен. Ждём...';
+        case 'socket-error':
+            errorMsg = 'Сервер недоступен. Ждём...';
             if (retryCount < MAX_RETRIES) {
                 retryCount++;
                 setTimeout(() => {
-                    if (peer) peer.destroy();
-                    setTimeout(() => initPeer(myId, connectToId), 1000);
+                    try { peer.destroy(); } catch(e) {}
+                    setTimeout(() => initPeer(myId, targetId), 1500);
                 }, 3000);
                 return;
             }
+            break;
+        case 'browser-incompatible':
+            errorMsg = 'Браузер не поддерживает WebRTC';
             break;
         default:
             errorMsg = 'Ошибка: ' + err.type;
@@ -553,6 +563,7 @@ function handlePeerError(err, myId, connectToId) {
     showStatus(errorMsg, '#ff0055');
     peerStatus.textContent = 'ошибка';
     statusDot.className = 'status-dot';
+    retryBtn.style.display = 'block';
 }
 
 function setupConnection() {
@@ -560,26 +571,20 @@ function setupConnection() {
         peerStatus.textContent = 'подключен ✓';
         statusDot.className = 'status-dot connected';
         showStatus('СОЕДИНЕНИЕ УСТАНОВЛЕНО!', '#00ffcc');
-        startGame();
+        retryBtn.style.display = 'none';
         
-        conn.send({ 
-            type: 'init', 
-            avatar: selectedAvatar, 
-            color: selectedColor 
-        });
-        
+        conn.send({ type: 'init', avatar: selectedAvatar, color: selectedColor });
         if (myCoords && !stealthMode) sendCoords();
     });
 
-    conn.on('data', (data) => {
-        handleIncoming(data);
-    });
+    conn.on('data', (data) => handleIncoming(data));
 
     conn.on('close', () => {
         peerStatus.textContent = 'отключен';
         statusDot.className = 'status-dot';
         showStatus('Противник отключился', '#ff0055');
         catchBtn.disabled = true;
+        retryBtn.style.display = 'block';
     });
 
     conn.on('error', (err) => {
@@ -611,7 +616,6 @@ function handleIncoming(data) {
             playCaughtSound();
             flash.style.opacity = 0.9;
             setTimeout(() => flash.style.opacity = 0, 300);
-            
             if (peerScore >= WIN_SCORE) {
                 setTimeout(() => showStatus('🏆 ПРОТИВНИК ПОБЕДИЛ!', '#ff0055'), 1500);
             } else {
@@ -625,7 +629,6 @@ function handleIncoming(data) {
             updateScoreUI();
             showStatus('🎯 ЦЕЛЬ ПОЙМАНА! +1', '#00ffcc');
             playCatchSound();
-            
             if (myScore >= WIN_SCORE) {
                 setTimeout(() => showStatus('🏆 ТЫ ПОБЕДИЛ!', '#00ffcc'), 1500);
             } else {
@@ -653,7 +656,28 @@ function updateScoreUI() {
     document.getElementById('peer-score').textContent = peerScore;
 }
 
-// ============ GPS ============
+function startCamera() {
+    // Сначала запрашиваем разрешение
+    navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+    }).then(stream => {
+        video.srcObject = stream;
+        video.play().catch(e => console.log('Play error:', e));
+        showStatus('Камера активна ✓', '#00ffcc');
+    }).catch(err => {
+        console.error('Камера ошибка:', err);
+        showStatus('Нет доступа к камере! Разреши в настройках браузера.', '#ff0055');
+        // Пробуем фронталку
+        navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+            video.srcObject = stream;
+            video.play().catch(e => console.log('Play error:', e));
+        }).catch(e => {
+            showStatus('Камера недоступна', '#ff0055');
+        });
+    });
+}
+
 function startGPS() {
     if (!navigator.geolocation) {
         showStatus('GPS не поддерживается', '#ff0055');
@@ -670,52 +694,44 @@ function startGPS() {
         },
         (err) => {
             console.error('GPS ошибка:', err);
-            showStatus('Включи GPS!', '#ff0055');
+            let msg = 'GPS ошибка';
+            if (err.code === 1) msg = 'Разреши доступ к геолокации!';
+            else if (err.code === 2) msg = 'GPS недоступен';
+            else if (err.code === 3) msg = 'Таймаут GPS';
+            showStatus(msg, '#ff0055');
         },
-        { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
     );
 }
 
-// ============ КОМПАС ============
 function startCompass() {
     if (window.DeviceOrientationEvent) {
         window.addEventListener('deviceorientation', (e) => {
-            if (e.alpha !== null) {
-                deviceHeading = e.alpha;
-            }
+            if (e.alpha !== null) deviceHeading = e.alpha;
         });
     }
 }
 
 function updateCompass() {
     if (!myCoords || !peerCoords) return;
-    
     const dLng = peerCoords.lng - myCoords.lng;
     const y = Math.sin(dLng) * Math.cos(peerCoords.lat);
     const x = Math.cos(myCoords.lat) * Math.sin(peerCoords.lat) -
               Math.sin(myCoords.lat) * Math.cos(peerCoords.lat) * Math.cos(dLng);
     let bearing = Math.atan2(y, x) * 180 / Math.PI;
     bearing = (bearing + 360) % 360;
-    
     const rotation = bearing - deviceHeading;
     compassArrow.style.transform = `rotate(${rotation}deg)`;
 }
 
-// ============ РЕЖИМ НЕВИДИМКИ ============
 stealthBtn.onclick = () => {
     stealthMode = !stealthMode;
     stealthBtn.classList.toggle('active', stealthMode);
     stealthBtn.textContent = stealthMode ? '👻 ВИДИМЫЙ' : '👻 НЕВИДИМКА';
-    
-    if (stealthMode) {
-        showStatus('Режим невидимки ВКЛЮЧЁН', '#ff0055');
-    } else {
-        showStatus('Режим невидимки ВЫКЛЮЧЕН', '#00ffcc');
-        if (myCoords) sendCoords();
-    }
+    showStatus(stealthMode ? 'Невидимка ВКЛ' : 'Невидимка ВЫКЛ', stealthMode ? '#ff0055' : '#00ffcc');
+    if (!stealthMode && myCoords) sendCoords();
 };
 
-// ============ РАССТОЯНИЕ ============
 function getDistanceMeters(c1, c2) {
     const R = 6371000;
     const toRad = (deg) => deg * Math.PI / 180;
@@ -727,11 +743,7 @@ function getDistanceMeters(c1, c2) {
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
 }
 
-// ============ ИГРОВОЙ ЦИКЛ ============
-function startGame() {
-    startCamera();
-    startGPS();
-    startCompass();
+function startGameLoops() {
     setInterval(sendPing, 500);
     setInterval(updateUI, 200);
 }
@@ -741,7 +753,6 @@ function updateUI() {
         distanceDisplay.textContent = '...';
         return;
     }
-    
     const distance = getDistanceMeters(myCoords, peerCoords);
     distanceDisplay.textContent = Math.round(distance) + ' м';
     
@@ -751,7 +762,6 @@ function updateUI() {
     currentSignal = signal;
     signalBar.style.width = signal + '%';
     signalVal.textContent = Math.round(signal);
-    
     catchBtn.disabled = signal < 40;
     
     const now = Date.now();
@@ -760,49 +770,27 @@ function updateUI() {
         playBeep(440 + signal * 4, 0.05);
         lastPingTime = now;
     }
-    
     updateCompass();
 }
 
-// ============ КАМЕРА ============
-async function startCamera() {
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ 
-            video: { facingMode: { exact: "environment" } }
-        });
-        video.srcObject = stream;
-    } catch (err) {
-        console.error('Камера:', err);
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            video.srcObject = stream;
-        } catch (e) {
-            showStatus('Нет доступа к камере', '#ff0055');
-        }
-    }
-}
-
-// ============ ЛОВЛЯ ============
 catchBtn.addEventListener('click', async () => {
     if (currentSignal < 40) {
         showStatus('Слишком далеко!', '#ff0055');
         return;
     }
-
     flash.style.opacity = 0.9;
     setTimeout(() => flash.style.opacity = 0, 200);
 
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0);
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     if ('FaceDetector' in window) {
         try {
             const detector = new FaceDetector({ fastMode: true });
             const faces = await detector.detect(canvas);
-            
             const centerX = canvas.width / 2;
             const centerY = canvas.height / 2;
             const caught = faces.some(face => {
@@ -811,7 +799,6 @@ catchBtn.addEventListener('click', async () => {
                 const fy = b.y + b.height/2;
                 return Math.hypot(fx - centerX, fy - centerY) < 180;
             });
-
             if (caught) {
                 showStatus('🎯 ЦЕЛЬ ПОЙМАНА!', '#00ffcc');
                 playCatchSound();
@@ -831,10 +818,8 @@ catchBtn.addEventListener('click', async () => {
     }
 });
 
-// ============ УТИЛИТЫ ============
 function setStatus(text, color) {
-    document.getElementById('status-text').innerHTML = 
-        `<span style="color:${color}">${text}</span>`;
+    document.getElementById('status-text').innerHTML = `<span style="color:${color}">${text}</span>`;
 }
 
 function showStatus(text, color) {
