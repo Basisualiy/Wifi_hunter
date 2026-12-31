@@ -3,10 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Wi-Fi Hunter — Firebase</title>
+    <title>Wi-Fi Hunter — TensorFlow</title>
     
+    <!-- Firebase -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    
+    <!-- TensorFlow.js + BlazeFace -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js"></script>
     
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -192,13 +197,22 @@
             animation: spin 1s linear infinite; margin: 15px auto;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Индикатор загрузки модели */
+        .model-loading {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(255, 204, 0, 0.9); color: #000;
+            padding: 8px 15px; border-radius: 20px; font-size: 12px;
+            font-weight: bold; z-index: 20; display: none;
+        }
+        .model-loading.active { display: block; animation: pulse 1s infinite; }
     </style>
 </head>
 <body>
 
 <div id="menu">
     <h1>📡 WI-FI HUNTER</h1>
-    <p>Мультиплеер через Firebase<br>Работает через 4G, Wi-Fi, любых операторов</p>
+    <p>Мультиплеер через Firebase<br>AI-распознавание лиц через TensorFlow.js</p>
     
     <div class="custom-section">
         <h3>🎭 Аватар</h3>
@@ -218,6 +232,8 @@
 
 <div id="game">
     <video id="camera-feed" autoplay playsinline muted></video>
+    
+    <div class="model-loading" id="model-loading">🧠 Загрузка AI модели...</div>
     
     <div class="ui-overlay">
         <div class="top-panel">
@@ -280,11 +296,11 @@
 </div>
 
 <script>
-// ============ FIREBASE КОНФИГ (ТВОЙ) ============
+// ============ FIREBASE КОНФИГ ============
 const firebaseConfig = {
   apiKey: "AIzaSyDrGxBTeTlci9WXuboP5j6z44rzV-38TL4",
   authDomain: "hunter-game-5d8a5.firebaseapp.com",
-  databaseURL: "https://hunter-game-5d8a5-default-rtdb.europe-west1.firebasedatabase.app/",
+  databaseURL: "https://hunter-game-5d8a5-default-rtdb.firebaseio.com",
   projectId: "hunter-game-5d8a5",
   storageBucket: "hunter-game-5d8a5.firebasestorage.app",
   messagingSenderId: "83575034807",
@@ -358,13 +374,84 @@ function playCaughtSound() {
     [880, 440, 220].forEach((f, i) => setTimeout(() => playBeep(f, 0.2), i * 150));
 }
 
+// ============ TENSORFLOW.JS МОДЕЛЬ ============
+let faceModel = null;
+let modelLoading = false;
+
+async function loadFaceModel() {
+    if (faceModel || modelLoading) return;
+    modelLoading = true;
+    
+    const loadingIndicator = document.getElementById('model-loading');
+    loadingIndicator.classList.add('active');
+    
+    try {
+        console.log('Загрузка BlazeFace модели...');
+        faceModel = await blazeface.load();
+        console.log('Модель загружена!');
+        showStatus('AI модель загружена ✓', '#00ffcc');
+    } catch (err) {
+        console.error('Ошибка загрузки модели:', err);
+        showStatus('Ошибка AI: ' + err.message, '#ff0055');
+    } finally {
+        modelLoading = false;
+        loadingIndicator.classList.remove('active');
+    }
+}
+
+async function detectFaceInCenter(videoElement) {
+    if (!faceModel) {
+        await loadFaceModel();
+    }
+    
+    if (!faceModel) {
+        // Если модель не загрузилась - требуем ручное подтверждение
+        return confirm('AI недоступен. Подтверди, что видишь соперника в прицеле?');
+    }
+    
+    try {
+        const predictions = await faceModel.estimateFaces(videoElement, false);
+        
+        if (!predictions || predictions.length === 0) {
+            return false; // Лиц не найдено
+        }
+        
+        // Проверяем, есть ли лицо в центре экрана (в прицеле)
+        const videoWidth = videoElement.videoWidth || 640;
+        const videoHeight = videoElement.videoHeight || 480;
+        const centerX = videoWidth / 2;
+        const centerY = videoHeight / 2;
+        const catchRadius = Math.min(videoWidth, videoHeight) * 0.25; // 25% от экрана
+        
+        for (const prediction of predictions) {
+            const topLeft = prediction.topLeft;
+            const bottomRight = prediction.bottomRight;
+            const faceCenterX = (topLeft[0] + bottomRight[0]) / 2;
+            const faceCenterY = (topLeft[1] + bottomRight[1]) / 2;
+            
+            // Проверяем, находится ли лицо в прицеле
+            const distance = Math.hypot(faceCenterX - centerX, faceCenterY - centerY);
+            if (distance < catchRadius) {
+                console.log('Лицо найдено в прицеле!', { faceCenterX, faceCenterY, distance, catchRadius });
+                return true;
+            }
+        }
+        
+        console.log('Лица есть, но не в прицеле');
+        return false;
+        
+    } catch (err) {
+        console.error('Ошибка детекции:', err);
+        return false;
+    }
+}
+
 // ============ СОСТОЯНИЕ ============
 let myId = null, myRoomId = '', isHost = false;
 let myCoords = null, peerCoords = null, peerId = null;
 let currentSignal = 0, pingMs = 0;
 let myScore = 0, peerScore = 0, roundNum = 1;
 let stealthMode = false, deviceHeading = 0, gameStarted = false;
-let lastEventTime = 0;
 
 const video = document.getElementById('camera-feed');
 const catchBtn = document.getElementById('catch-btn');
@@ -404,6 +491,7 @@ document.getElementById('btn-create').onclick = () => {
     startCamera();
     startGPS();
     startCompass();
+    loadFaceModel(); // Загружаем AI модель
     
     document.getElementById('menu').style.display = 'none';
     document.getElementById('game').style.display = 'block';
@@ -450,6 +538,7 @@ document.getElementById('btn-join').onclick = () => {
     startCamera();
     startGPS();
     startCompass();
+    loadFaceModel(); // Загружаем AI модель
     
     document.getElementById('menu').style.display = 'none';
     document.getElementById('game').style.display = 'block';
@@ -516,7 +605,6 @@ function startListening() {
     
     roomRef.on('value', onPlayersChanged);
     
-    // События (поймал)
     db.ref('rooms/' + myRoomId + '/events').on('child_added', (snapshot) => {
         const event = snapshot.val();
         if (!event || event.by === myId) return;
@@ -529,7 +617,6 @@ function startListening() {
         }
     });
     
-    // Автоудаление при закрытии
     db.ref('rooms/' + myRoomId + '/players/' + myId).onDisconnect().remove();
 }
 
@@ -652,54 +739,54 @@ function startCamera() {
     });
 }
 
-// ============ ЛОВЛЯ ============
+// ============ ЛОВЛЯ С AI ============
 catchBtn.addEventListener('click', async () => {
     if (currentSignal < 40) { showStatus('Слишком далеко!', '#ff0055'); return; }
     if (!peerId) { showStatus('Нет соперника!', '#ffcc00'); return; }
     
-    flash.style.opacity = 0.9;
-    setTimeout(() => flash.style.opacity = 0, 200);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    let caught = false;
-    if ('FaceDetector' in window) {
-        try {
-            const detector = new FaceDetector({ fastMode: true });
-            const faces = await detector.detect(canvas);
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
-            caught = faces.some(face => {
-                const b = face.boundingBox;
-                const fx = b.x + b.width/2;
-                const fy = b.y + b.height/2;
-                return Math.hypot(fx - centerX, fy - centerY) < 180;
+    // Показываем что идёт сканирование
+    catchBtn.disabled = true;
+    catchBtn.textContent = '🔍 СКАНИРОВАНИЕ...';
+    showStatus('Анализирую кадр...', '#ffcc00');
+    
+    try {
+        // Ждём пока видео готово
+        if (video.readyState < 2) {
+            await new Promise(resolve => {
+                video.addEventListener('loadeddata', resolve, { once: true });
             });
-        } catch (e) { caught = true; }
-    } else {
-        caught = true;
-    }
-
-    if (caught) {
-        db.ref('rooms/' + myRoomId + '/events').push({
-            type: 'caught',
-            by: myId,
-            t: Date.now()
-        });
+        }
         
-        const myScoreRef = db.ref('rooms/' + myRoomId + '/players/' + myId + '/score');
-        const peerScoreRef = db.ref('rooms/' + myRoomId + '/players/' + peerId + '/score');
-        myScoreRef.transaction((current) => (current || 0) + 1);
-        peerScoreRef.transaction(() => 0);
+        // Детектируем лицо
+        const faceDetected = await detectFaceInCenter(video);
         
-        showStatus('🎯 ЦЕЛЬ ПОЙМАНА! +1', '#00ffcc');
-        playCatchSound();
-    } else {
-        showStatus('Человека нет в прицеле', '#ffcc00');
+        if (faceDetected) {
+            // ПОЙМАЛ!
+            flash.style.opacity = 0.9;
+            setTimeout(() => flash.style.opacity = 0, 200);
+            
+            db.ref('rooms/' + myRoomId + '/events').push({
+                type: 'caught',
+                by: myId,
+                t: Date.now()
+            });
+            
+            const myScoreRef = db.ref('rooms/' + myRoomId + '/players/' + myId + '/score');
+            const peerScoreRef = db.ref('rooms/' + myRoomId + '/players/' + peerId + '/score');
+            myScoreRef.transaction((current) => (current || 0) + 1);
+            peerScoreRef.transaction(() => 0);
+            
+            showStatus('🎯 ЦЕЛЬ ПОЙМАНА! +1', '#00ffcc');
+            playCatchSound();
+        } else {
+            showStatus('❌ Лицо не найдено в прицеле', '#ff0055');
+        }
+    } catch (err) {
+        console.error('Ошибка сканирования:', err);
+        showStatus('Ошибка: ' + err.message, '#ff0055');
+    } finally {
+        catchBtn.disabled = false;
+        catchBtn.textContent = '🔍 СКАНИРОВАТЬ';
     }
 });
 
