@@ -8,7 +8,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     
-    <!-- face-api.js для распознавания лиц -->
+    <!-- face-api.js -->
     <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
     
     <style>
@@ -179,4 +179,834 @@
 
         .wait-screen {
             position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            background: rgba(0, 20, 20, 0.95); border:
+            background: rgba(0, 20, 20, 0.95); border: 2px solid #ffcc00;
+            border-radius: 15px; padding: 25px; text-align: center; z-index: 20;
+            pointer-events: auto; max-width: 90%;
+        }
+        .wait-screen h2 { color: #ffcc00; margin-bottom: 15px; font-size: 18px; }
+        .wait-screen .big-id { 
+            font-size: 24px; color: #00ffcc; letter-spacing: 3px; 
+            margin: 15px 0; padding: 10px; background: rgba(0,255,204,0.1);
+            border-radius: 8px; word-break: break-all;
+        }
+        .spinner {
+            border: 3px solid #003333; border-top: 3px solid #ffcc00;
+            border-radius: 50%; width: 30px; height: 30px;
+            animation: spin 1s linear infinite; margin: 15px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .selfie-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95); z-index: 25;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; padding: 20px;
+        }
+        .selfie-screen h2 { color: #00ffcc; margin-bottom: 20px; font-size: 20px; text-align: center; }
+        .selfie-screen p { color: #88aaaa; margin-bottom: 20px; font-size: 14px; text-align: center; }
+        #selfie-video {
+            width: 80%; max-width: 300px; border-radius: 15px;
+            border: 3px solid #00ffcc; margin-bottom: 20px;
+            transform: scaleX(-1);
+        }
+        .selfie-btn {
+            background: #00ffcc; color: #000; border: none;
+            padding: 15px 40px; font-size: 18px; font-weight: bold;
+            border-radius: 30px; cursor: pointer; font-family: monospace;
+        }
+        .selfie-btn:active { transform: scale(0.95); }
+        .selfie-btn:disabled { opacity: 0.5; }
+
+        .cooldown-indicator {
+            position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%);
+            background: rgba(255, 0, 85, 0.9); color: #fff;
+            padding: 10px 20px; border-radius: 20px; font-size: 14px;
+            font-weight: bold; z-index: 15; display: none;
+        }
+        .cooldown-indicator.active { display: block; }
+
+        .ai-status {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 255, 204, 0.9); color: #000;
+            padding: 8px 15px; border-radius: 20px; font-size: 12px;
+            font-weight: bold; z-index: 30; display: none;
+        }
+        .ai-status.active { display: block; }
+        .ai-status.error { background: rgba(255, 0, 85, 0.9); color: #fff; }
+    </style>
+</head>
+<body>
+
+<div id="menu">
+    <h1>📡 WI-FI HUNTER</h1>
+    <p>Распознавание лиц через AI</p>
+    
+    <div class="custom-section">
+        <h3>🎭 Аватар</h3>
+        <div class="avatar-grid" id="avatar-grid"></div>
+    </div>
+    
+    <div class="custom-section">
+        <h3>🎨 Цвет прицела</h3>
+        <div class="color-grid" id="color-grid"></div>
+    </div>
+    
+    <button class="menu-btn" id="btn-create">🎮 СОЗДАТЬ КОМНАТУ</button>
+    <input type="text" id="room-input" placeholder="ВВЕДИ ID КОМНАТЫ">
+    <button class="menu-btn" id="btn-join">🔗 ПОДКЛЮЧИТЬСЯ</button>
+    <div id="status-text">Ожидание действия...</div>
+</div>
+
+<div id="game">
+    <video id="camera-feed" autoplay playsinline muted></video>
+    
+    <div class="ai-status" id="ai-status">🧠 Загрузка AI...</div>
+    <div class="cooldown-indicator" id="cooldown-indicator">⏳ Перезарядка: <span id="cooldown-time">5</span>с</div>
+    
+    <div class="ui-overlay">
+        <div class="top-panel">
+            <div class="room-id-bar">
+                <span class="room-id-text" id="room-id-display">—</span>
+                <button class="copy-btn" id="copy-btn">📋 КОПИРОВАТЬ</button>
+            </div>
+            
+            <div class="info-row">
+                <div class="connection-status">
+                    <div class="status-dot" id="status-dot"></div>
+                    <span id="peer-status">подключение...</span>
+                </div>
+                <span id="distance-display">— м</span>
+            </div>
+            <div class="info-row">
+                <span>📡 <b id="signal-val">0</b>%</span>
+            </div>
+            <div class="signal-bar-container">
+                <div class="signal-bar" id="signal-bar"></div>
+            </div>
+            <div class="score-panel">
+                <div class="score-item">
+                    <div class="label">ТЫ</div>
+                    <div class="value" id="my-score">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="label">РАУНД</div>
+                    <div class="value" id="round-num">1</div>
+                </div>
+                <div class="score-item">
+                    <div class="label">ВРАГ</div>
+                    <div class="value" id="peer-score">0</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="compass">
+            <div class="compass-arrow" id="compass-arrow"></div>
+        </div>
+
+        <div class="crosshair"></div>
+
+        <div class="bottom-panel">
+            <button id="catch-btn" disabled>🔍 СКАНИРОВАТЬ</button>
+            <button class="toggle-btn" id="stealth-btn">👻 НЕВИДИМКА</button>
+        </div>
+    </div>
+
+    <div class="selfie-screen" id="selfie-screen" style="display:none;">
+        <h2>📸 СДЕЛАЙ СЕЛФИ</h2>
+        <p>Посмотри в камеру и нажми кнопку<br>AI запомнит твоё лицо</p>
+        <video id="selfie-video" autoplay playsinline muted></video>
+        <button class="selfie-btn" id="selfie-btn">📷 СДЕЛАТЬ ФОТО</button>
+    </div>
+
+    <div class="wait-screen" id="wait-screen">
+        <h2>ОЖИДАНИЕ СОПЕРНИКА</h2>
+        <div class="big-id" id="wait-room-id">—</div>
+        <p style="color:#88aaaa; font-size:12px;">Передай этот ID другу</p>
+        <div class="spinner"></div>
+    </div>
+
+    <div class="flash" id="flash"></div>
+    <div id="status"></div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDrGxBTeTlci9WXuboP5j6z44rzV-38TL4",
+  authDomain: "hunter-game-5d8a5.firebaseapp.com",
+  databaseURL: "https://hunter-game-5d8a5-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "hunter-game-5d8a5",
+  storageBucket: "hunter-game-5d8a5.firebasestorage.app",
+  messagingSenderId: "83575034807",
+  appId: "1:83575034807:web:52e7dba5dea3e47df10e32"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+const AVATARS = ['🤖', '👾', '🎃', '👻', '🦊', '🐺', '🦁', '🐯'];
+const COLORS = ['#00ffcc', '#ff0055', '#ffcc00', '#00aaff', '#ff66ff'];
+const WIN_SCORE = 3;
+const CATCH_COOLDOWN = 5000;
+const FACE_MATCH_THRESHOLD = 0.6;
+
+let selectedAvatar = AVATARS[0];
+let selectedColor = COLORS[0];
+
+function initCustomization() {
+    const avatarGrid = document.getElementById('avatar-grid');
+    AVATARS.forEach((avatar, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'avatar-btn' + (i === 0 ? ' selected' : '');
+        btn.textContent = avatar;
+        btn.onclick = () => {
+            document.querySelectorAll('.avatar-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedAvatar = avatar;
+        };
+        avatarGrid.appendChild(btn);
+    });
+
+    const colorGrid = document.getElementById('color-grid');
+    COLORS.forEach((color, i) => {
+        const btn = document.createElement('div');
+        btn.className = 'color-btn' + (i === 0 ? ' selected' : '');
+        btn.style.background = color;
+        btn.onclick = () => {
+            document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedColor = color;
+            document.documentElement.style.setProperty('--accent-color', color);
+        };
+        colorGrid.appendChild(btn);
+    });
+}
+initCustomization();
+
+let audioCtx = null;
+
+function initAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+function playBeep(frequency, duration) {
+    if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.frequency.value = frequency; osc.type = 'sine';
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+    osc.start(audioCtx.currentTime);
+    osc.stop(audioCtx.currentTime + duration);
+}
+function playCatchSound() {
+    [440, 660, 880].forEach((f, i) => setTimeout(() => playBeep(f, 0.15), i * 100));
+}
+function playCaughtSound() {
+    [880, 440, 220].forEach((f, i) => setTimeout(() => playBeep(f, 0.2), i * 150));
+}
+
+// ============ FACE-API.JS ============
+let modelsLoaded = false;
+let aiAvailable = false;
+
+async function loadFaceModels() {
+    const aiStatus = document.getElementById('ai-status');
+    aiStatus.classList.add('active');
+    aiStatus.textContent = '🧠 Загрузка AI...';
+    
+    try {
+        // Проверяем что face-api.js загрузился
+        if (typeof faceapi === 'undefined') {
+            throw new Error('face-api.js не загружен');
+        }
+        
+        // URL моделей с jsDelivr CDN
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/';
+        
+        console.log('Загрузка моделей face-api.js...');
+        
+        await Promise.all([
+            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+            faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+            faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        
+        modelsLoaded = true;
+        aiAvailable = true;
+        aiStatus.textContent = '✅ AI готов';
+        console.log('AI модели загружены!');
+        
+        setTimeout(() => aiStatus.classList.remove('active'), 2000);
+    } catch (err) {
+        console.error('Ошибка загрузки AI:', err);
+        aiStatus.textContent = '⚠️ AI недоступен';
+        aiStatus.classList.add('error');
+        aiAvailable = false;
+        
+        setTimeout(() => aiStatus.classList.remove('active'), 3000);
+    }
+}
+
+let myId = null, myRoomId = '', isHost = false;
+let myCoords = null, peerCoords = null, peerId = null;
+let currentSignal = 0;
+let myScore = 0, peerScore = 0, roundNum = 1;
+let stealthMode = false, deviceHeading = 0, gameStarted = false;
+let lastCatchTime = 0;
+let myFaceDescriptor = null;
+let peerFaceDescriptor = null;
+
+const video = document.getElementById('camera-feed');
+const catchBtn = document.getElementById('catch-btn');
+const signalBar = document.getElementById('signal-bar');
+const signalVal = document.getElementById('signal-val');
+const distanceDisplay = document.getElementById('distance-display');
+const peerStatus = document.getElementById('peer-status');
+const statusDot = document.getElementById('status-dot');
+const flash = document.getElementById('flash');
+const status = document.getElementById('status');
+const compassArrow = document.getElementById('compass-arrow');
+const stealthBtn = document.getElementById('stealth-btn');
+const roomIdDisplay = document.getElementById('room-id-display');
+const copyBtn = document.getElementById('copy-btn');
+const waitScreen = document.getElementById('wait-screen');
+const cooldownIndicator = document.getElementById('cooldown-indicator');
+const cooldownTime = document.getElementById('cooldown-time');
+
+function generateRoomId() { return 'HUNTER-' + Math.random().toString(36).substr(2, 6).toUpperCase(); }
+function generatePlayerId() { return 'p' + Date.now().toString(36) + Math.random().toString(36).substr(2, 5); }
+
+copyBtn.onclick = () => {
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(myRoomId).then(() => {
+            copyBtn.textContent = '✅ СКОПИРОВАНО';
+            setTimeout(() => copyBtn.textContent = '📋 КОПИРОВАТЬ', 2000);
+        });
+    }
+};
+
+// ============ СЕЛФИ С РАСПОЗНАВАНИЕМ ЛИЦА ============
+async function takeSelfie() {
+    return new Promise((resolve, reject) => {
+        const selfieScreen = document.getElementById('selfie-screen');
+        const selfieVideo = document.getElementById('selfie-video');
+        const selfieBtn = document.getElementById('selfie-btn');
+        
+        selfieScreen.style.display = 'flex';
+        selfieBtn.disabled = true;
+        selfieBtn.textContent = '⏳ Загрузка камеры...';
+        
+        navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: 'user' },
+            audio: false
+        }).then(stream => {
+            selfieVideo.srcObject = stream;
+            selfieVideo.play();
+            selfieBtn.disabled = false;
+            selfieBtn.textContent = '📷 СДЕЛАТЬ ФОТО';
+            
+            selfieBtn.onclick = async () => {
+                selfieBtn.disabled = true;
+                selfieBtn.textContent = '🔍 Анализ лица...';
+                
+                try {
+                    // Ждём пока видео готово
+                    await new Promise(r => setTimeout(r, 500));
+                    
+                    if (aiAvailable && modelsLoaded) {
+                        // Используем AI для распознавания лица
+                        const detection = await faceapi
+                            .detectSingleFace(selfieVideo)
+                            .withFaceLandmarks()
+                            .withFaceDescriptor();
+                        
+                        if (!detection) {
+                            showStatus('Лицо не найдено! Попробуй ещё раз.', '#ff0055');
+                            selfieBtn.disabled = false;
+                            selfieBtn.textContent = '📷 СДЕЛАТЬ ФОТО';
+                            return;
+                        }
+                        
+                        myFaceDescriptor = detection.descriptor;
+                        console.log('Селфи с AI: дескриптор получен');
+                    } else {
+                        // AI недоступен — просто делаем фото без распознавания
+                        myFaceDescriptor = null;
+                        console.log('Селфи без AI');
+                    }
+                    
+                    stream.getTracks().forEach(t => t.stop());
+                    selfieScreen.style.display = 'none';
+                    resolve();
+                } catch (err) {
+                    console.error('Ошибка селфи:', err);
+                    showStatus('Ошибка: ' + err.message, '#ff0055');
+                    selfieBtn.disabled = false;
+                    selfieBtn.textContent = '📷 СДЕЛАТЬ ФОТО';
+                }
+            };
+        }).catch(err => {
+            console.error('Камера селфи:', err);
+            showStatus('Нет доступа к камере!', '#ff0055');
+            reject(err);
+        });
+    });
+}
+
+// ============ СОЗДАТЬ КОМНАТУ ============
+document.getElementById('btn-create').onclick = async () => {
+    isHost = true;
+    initAudio();
+    myId = generatePlayerId();
+    myRoomId = generateRoomId();
+    
+    // Загружаем AI модели
+    await loadFaceModels();
+    
+    // Делаем селфи
+    try {
+        await takeSelfie();
+    } catch (err) {
+        return;
+    }
+    
+    startCamera();
+    startGPS();
+    startCompass();
+    
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('game').style.display = 'block';
+    roomIdDisplay.textContent = myRoomId;
+    document.getElementById('wait-room-id').textContent = myRoomId;
+    waitScreen.style.display = 'block';
+    statusDot.className = 'status-dot connecting';
+    peerStatus.textContent = 'создаю комнату...';
+    
+    const roomData = {
+        createdAt: firebase.database.ServerValue.TIMESTAMP,
+        host: myId,
+        players: {
+            [myId]: {
+                avatar: selectedAvatar,
+                color: selectedColor,
+                coords: null,
+                score: 0,
+                joinedAt: firebase.database.ServerValue.TIMESTAMP
+            }
+        }
+    };
+    
+    // Если есть дескриптор лица — сохраняем в Firebase
+    if (myFaceDescriptor) {
+        roomData.players[myId].faceDescriptor = Array.from(myFaceDescriptor);
+    }
+    
+    const roomRef = db.ref('rooms/' + myRoomId);
+    roomRef.set(roomData).then(() => {
+        peerStatus.textContent = 'ожидание игрока...';
+        showStatus('Комната создана! Ждём соперника...', '#ffcc00');
+        startListening();
+    }).catch(err => {
+        showStatus('Ошибка Firebase: ' + err.message, '#ff0055');
+        peerStatus.textContent = 'ошибка';
+        statusDot.className = 'status-dot';
+    });
+};
+
+// ============ ПОДКЛЮЧИТЬСЯ ============
+document.getElementById('btn-join').onclick = async () => {
+    const roomId = document.getElementById('room-input').value.trim().toUpperCase();
+    if (!roomId) { setStatus('Введи ID комнаты!', '#ff0055'); return; }
+    
+    isHost = false;
+    initAudio();
+    myId = generatePlayerId();
+    myRoomId = roomId;
+    
+    await loadFaceModels();
+    
+    try {
+        await takeSelfie();
+    } catch (err) {
+        return;
+    }
+    
+    startCamera();
+    startGPS();
+    startCompass();
+    
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('game').style.display = 'block';
+    roomIdDisplay.textContent = roomId;
+    document.getElementById('wait-room-id').textContent = roomId;
+    waitScreen.style.display = 'block';
+    statusDot.className = 'status-dot connecting';
+    peerStatus.textContent = 'подключение...';
+    
+    db.ref('rooms/' + roomId).once('value').then(snapshot => {
+        if (!snapshot.exists()) {
+            showStatus('Комната не найдена! Проверь ID.', '#ff0055');
+            peerStatus.textContent = 'не найдено';
+            statusDot.className = 'status-dot';
+            return;
+        }
+        
+        const playerData = {
+            avatar: selectedAvatar,
+            color: selectedColor,
+            coords: null,
+            score: 0,
+            joinedAt: firebase.database.ServerValue.TIMESTAMP
+        };
+        
+        if (myFaceDescriptor) {
+            playerData.faceDescriptor = Array.from(myFaceDescriptor);
+        }
+        
+        db.ref('rooms/' + roomId + '/players/' + myId).set(playerData).then(() => {
+            peerStatus.textContent = 'подключен ✓';
+            statusDot.className = 'status-dot connected';
+            showStatus('СОЕДИНЕНИЕ УСТАНОВЛЕНО!', '#00ffcc');
+            waitScreen.style.display = 'none';
+            startListening();
+            startGameLoops();
+        });
+    }).catch(err => {
+        showStatus('Ошибка: ' + err.message, '#ff0055');
+    });
+};
+
+// ============ СЛУШАТЕЛИ ============
+function startListening() {
+    const roomRef = db.ref('rooms/' + myRoomId + '/players');
+    
+    const onPlayersChanged = (snapshot) => {
+        const players = snapshot.val() || {};
+        const otherPlayers = Object.keys(players).filter(id => id !== myId);
+        
+        if (otherPlayers.length > 0) {
+            peerId = otherPlayers[0];
+            const peer = players[peerId];
+            peerCoords = peer.coords;
+            
+            // Получаем дескриптор лица соперника
+            if (peer.faceDescriptor) {
+                peerFaceDescriptor = new Float32Array(peer.faceDescriptor);
+                console.log('Получен дескриптор соперника');
+            } else {
+                peerFaceDescriptor = null;
+            }
+            
+            if (!gameStarted) {
+                gameStarted = true;
+                waitScreen.style.display = 'none';
+                startGameLoops();
+                showStatus('СОПЕРНИК НАЙДЕН! 🎯', '#00ffcc');
+            }
+            
+            myScore = players[myId]?.score || 0;
+            peerScore = peer.score || 0;
+            updateScoreUI();
+        } else {
+            peerCoords = null;
+            peerId = null;
+            peerFaceDescriptor = null;
+        }
+    };
+    
+    roomRef.on('value', onPlayersChanged);
+    
+    db.ref('rooms/' + myRoomId + '/events').on('child_added', (snapshot) => {
+        const event = snapshot.val();
+        if (!event || event.by === myId) return;
+        
+        if (event.type === 'caught') {
+            showStatus('💀 ТЕБЯ ПОЙМАЛИ!', '#ff0055');
+            playCaughtSound();
+            flash.style.opacity = 0.9;
+            setTimeout(() => flash.style.opacity = 0, 300);
+        }
+    });
+    
+    db.ref('rooms/' + myRoomId + '/players/' + myId).onDisconnect().remove();
+}
+
+// ============ GPS ============
+function startGPS() {
+    if (!navigator.geolocation) { showStatus('GPS не поддерживается', '#ff0055'); return; }
+    navigator.geolocation.watchPosition(
+        (pos) => {
+            myCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, t: Date.now() };
+            if (!stealthMode && myRoomId && myId) {
+                db.ref('rooms/' + myRoomId + '/players/' + myId + '/coords').set({
+                    lat: myCoords.lat, lng: myCoords.lng, t: myCoords.t
+                });
+            }
+        },
+        (err) => {
+            let msg = 'GPS ошибка';
+            if (err.code === 1) msg = 'Разреши доступ к геолокации!';
+            else if (err.code === 2) msg = 'GPS недоступен';
+            else if (err.code === 3) msg = 'Таймаут GPS';
+            showStatus(msg, '#ff0055');
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: 15000 }
+    );
+}
+
+function startCompass() {
+    if (window.DeviceOrientationEvent) {
+        window.addEventListener('deviceorientation', (e) => {
+            if (e.alpha !== null) deviceHeading = e.alpha;
+        });
+    }
+}
+function updateCompass() {
+    if (!myCoords || !peerCoords) return;
+    const dLng = peerCoords.lng - myCoords.lng;
+    const y = Math.sin(dLng) * Math.cos(peerCoords.lat);
+    const x = Math.cos(myCoords.lat) * Math.sin(peerCoords.lat) -
+              Math.sin(myCoords.lat) * Math.cos(peerCoords.lat) * Math.cos(dLng);
+    let bearing = Math.atan2(y, x) * 180 / Math.PI;
+    bearing = (bearing + 360) % 360;
+    compassArrow.style.transform = `rotate(${bearing - deviceHeading}deg)`;
+}
+
+stealthBtn.onclick = () => {
+    stealthMode = !stealthMode;
+    stealthBtn.classList.toggle('active', stealthMode);
+    stealthBtn.textContent = stealthMode ? '👻 ВИДИМЫЙ' : '👻 НЕВИДИМКА';
+    showStatus(stealthMode ? 'Невидимка ВКЛ' : 'Невидимка ВЫКЛ', stealthMode ? '#ff0055' : '#00ffcc');
+    if (stealthMode && myRoomId && myId) {
+        db.ref('rooms/' + myRoomId + '/players/' + myId + '/coords').remove();
+    } else if (!stealthMode && myCoords && myRoomId && myId) {
+        db.ref('rooms/' + myRoomId + '/players/' + myId + '/coords').set({
+            lat: myCoords.lat, lng: myCoords.lng, t: myCoords.t
+        });
+    }
+};
+
+function getDistanceMeters(c1, c2) {
+    const R = 6371000;
+    const toRad = (deg) => deg * Math.PI / 180;
+    const dLat = toRad(c2.lat - c1.lat);
+    const dLng = toRad(c2.lng - c1.lng);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(c1.lat)) * Math.cos(toRad(c2.lat)) * Math.sin(dLng/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function startGameLoops() {
+    setInterval(updateUI, 200);
+}
+
+function updateUI() {
+    if (!myCoords || !peerCoords) {
+        distanceDisplay.textContent = '...';
+        return;
+    }
+    const distance = getDistanceMeters(myCoords, peerCoords);
+    distanceDisplay.textContent = Math.round(distance) + ' м';
+    
+    let signal = Math.max(0, Math.min(100, 100 - (distance / 100) * 100));
+    currentSignal = signal;
+    signalBar.style.width = signal + '%';
+    signalVal.textContent = Math.round(signal);
+    
+    const now = Date.now();
+    const timeSinceLastCatch = now - lastCatchTime;
+    const isOnCooldown = timeSinceLastCatch < CATCH_COOLDOWN;
+    
+    catchBtn.disabled = signal < 40 || isOnCooldown;
+    
+    if (isOnCooldown) {
+        const remaining = Math.ceil((CATCH_COOLDOWN - timeSinceLastCatch) / 1000);
+        cooldownTime.textContent = remaining;
+        cooldownIndicator.classList.add('active');
+    } else {
+        cooldownIndicator.classList.remove('active');
+    }
+    
+    updateCompass();
+}
+
+function updateScoreUI() {
+    document.getElementById('my-score').textContent = myScore;
+    document.getElementById('peer-score').textContent = peerScore;
+}
+
+function startCamera() {
+    navigator.mediaDevices.getUserMedia({ 
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+    }).then(stream => {
+        video.srcObject = stream;
+        video.play().catch(e => console.log('Play:', e));
+    }).catch(err => {
+        console.error('Камера:', err);
+        navigator.mediaDevices.getUserMedia({ video: true }).then(stream => {
+            video.srcObject = stream;
+            video.play().catch(e => {});
+        }).catch(e => {
+            showStatus('Нет доступа к камере!', '#ff0055');
+        });
+    });
+}
+
+// ============ ЛОВЛЯ С РАСПОЗНАВАНИЕМ ЛИЦ ============
+catchBtn.addEventListener('click', async () => {
+    const now = Date.now();
+    
+    if (now - lastCatchTime < CATCH_COOLDOWN) {
+        const remaining = Math.ceil((CATCH_COOLDOWN - (now - lastCatchTime)) / 1000);
+        showStatus(`⏳ Перезарядка: ${remaining}с`, '#ffcc00');
+        return;
+    }
+    
+    if (currentSignal < 40) { showStatus('Слишком далеко!', '#ff0055'); return; }
+    if (!peerId) { showStatus('Нет соперника!', '#ffcc00'); return; }
+    
+    catchBtn.disabled = true;
+    catchBtn.textContent = '🔍 СКАНИРОВАНИЕ...';
+    showStatus('Анализирую лицо...', '#ffcc00');
+    
+    try {
+        if (video.readyState < 2) {
+            await new Promise(resolve => {
+                video.addEventListener('loadeddata', resolve, { once: true });
+            });
+        }
+        
+        let faceDetected = false;
+        let faceMatched = false;
+        
+        if (aiAvailable && modelsLoaded && peerFaceDescriptor) {
+            // Используем AI для распознавания и сравнения лиц
+            const detection = await faceapi
+                .detectSingleFace(video)
+                .withFaceLandmarks()
+                .withFaceDescriptor();
+            
+            if (!detection) {
+                showStatus('❌ Лицо не найдено в кадре', '#ff0055');
+                lastCatchTime = now;
+                return;
+            }
+            
+            // Проверяем позицию лица (в прицеле?)
+            const videoWidth = video.videoWidth || 640;
+            const videoHeight = video.videoHeight || 480;
+            const box = detection.detection.box;
+            const faceCenterX = box.x + box.width / 2;
+            const faceCenterY = box.y + box.height / 2;
+            const centerX = videoWidth / 2;
+            const centerY = videoHeight / 2;
+            const catchRadius = Math.min(videoWidth, videoHeight) * 0.3;
+            
+            const distanceFromCenter = Math.hypot(faceCenterX - centerX, faceCenterY - centerY);
+            
+            if (distanceFromCenter > catchRadius) {
+                showStatus('❌ Лицо не в прицеле', '#ff0055');
+                lastCatchTime = now;
+                return;
+            }
+            
+            // Сравниваем с лицом соперника
+            const distance = faceapi.euclideanDistance(detection.descriptor, peerFaceDescriptor);
+            console.log('Расстояние между лицами:', distance);
+            
+            if (distance < FACE_MATCH_THRESHOLD) {
+                faceDetected = true;
+                faceMatched = true;
+            } else {
+                faceDetected = true;
+                faceMatched = false;
+            }
+        } else {
+            // AI недоступен — используем нативный FaceDetector или ручной режим
+            if ('FaceDetector' in window) {
+                try {
+                    const detector = new FaceDetector({ fastMode: true });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(video, 0, 0);
+                    
+                    const faces = await detector.detect(canvas);
+                    
+                    if (faces && faces.length > 0) {
+                        const centerX = canvas.width / 2;
+                        const centerY = canvas.height / 2;
+                        const catchRadius = Math.min(canvas.width, canvas.height) * 0.3;
+                        
+                        faceDetected = faces.some(face => {
+                            const b = face.boundingBox;
+                            const fx = b.x + b.width/2;
+                            const fy = b.y + b.height/2;
+                            return Math.hypot(fx - centerX, fy - centerY) < catchRadius;
+                        });
+                    }
+                } catch (e) {
+                    console.log('FaceDetector error:', e);
+                    faceDetected = true; // Fallback
+                }
+            } else {
+                // Ручной режим
+                faceDetected = confirm('AI недоступен. Видишь соперника в прицеле?');
+            }
+            faceMatched = faceDetected; // Без AI считаем что совпало
+        }
+        
+        if (faceDetected && faceMatched) {
+            flash.style.opacity = 0.9;
+            setTimeout(() => flash.style.opacity = 0, 200);
+            
+            db.ref('rooms/' + myRoomId + '/events').push({
+                type: 'caught',
+                by: myId,
+                t: Date.now()
+            });
+            
+            const myScoreRef = db.ref('rooms/' + myRoomId + '/players/' + myId + '/score');
+            const peerScoreRef = db.ref('rooms/' + myRoomId + '/players/' + peerId + '/score');
+            myScoreRef.transaction((current) => (current || 0) + 1);
+            peerScoreRef.transaction(() => 0);
+            
+            showStatus('🎯 СОПЕРНИК ПОЙМАН! +1', '#00ffcc');
+            playCatchSound();
+        } else if (faceDetected && !faceMatched) {
+            showStatus('❌ Это не соперник!', '#ff0055');
+        } else {
+            showStatus('❌ Лицо не найдено', '#ff0055');
+        }
+        
+        lastCatchTime = now;
+        
+    } catch (err) {
+        console.error('Ошибка сканирования:', err);
+        showStatus('Ошибка: ' + err.message, '#ff0055');
+    } finally {
+        catchBtn.disabled = false;
+        catchBtn.textContent = '🔍 СКАНИРОВАТЬ';
+    }
+});
+
+function setStatus(text, color) {
+    document.getElementById('status-text').innerHTML = `<span style="color:${color}">${text}</span>`;
+}
+function showStatus(text, color) {
+    status.textContent = text;
+    status.style.color = color;
+    status.style.opacity = 1;
+    setTimeout(() => status.style.opacity = 0, 3000);
+}
+
+window.addEventListener('beforeunload', () => {
+    if (myRoomId && myId) {
+        db.ref('rooms/' + myRoomId + '/players/' + myId).remove();
+    }
+});
+</script>
+</body>
+</html>
